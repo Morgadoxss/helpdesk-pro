@@ -1,0 +1,110 @@
+# ✅ ChamadoCerto — Sistema de Chamados de Suporte de TI
+
+Sistema completo de **service desk** para registrar, acompanhar e resolver
+chamados de suporte técnico, com dashboard de indicadores, SLA por
+prioridade e histórico de atendimento de cada chamado.
+
+Projeto de portfólio desenvolvido para demonstrar, na prática, os conceitos
+de uma central de suporte de TI: triagem, priorização, atribuição de
+técnicos, controle de prazos (SLA) e registro de soluções.
+
+## Funcionalidades
+
+- **Dashboard de indicadores** — chamados abertos, em atendimento,
+  aguardando usuário, resolvidos hoje, tempo médio de resolução e quantos
+  estão com o SLA vencendo ou vencido.
+- **Abertura de chamados** — solicitante, departamento, categoria
+  (Hardware, Software, Rede, Acesso/Senha, Impressora, Outro), prioridade,
+  título e descrição, com numeração automática (`#1001`, `#1002`, …).
+- **Busca e filtros combináveis** — por texto livre, status, prioridade,
+  categoria e técnico responsável (incluindo "sem técnico").
+- **Detalhe do chamado com timeline** — histórico completo de comentários,
+  mudanças de status, atribuições e da solução registrada.
+- **Atendimento pelo técnico** — atribuir responsável, mudar o status,
+  comentar o andamento e registrar a solução ao resolver.
+- **SLA por prioridade** — Crítica 4h, Alta 8h, Média 24h e Baixa 72h, com
+  indicador visual de prazo restante, alerta quando está vencendo e destaque
+  quando vence.
+- **Visual moderno e responsivo** — mobile-first, tema claro/escuro e azul
+  como cor principal.
+- **Dados de exemplo realistas** — o sistema já nasce com chamados típicos de
+  suporte (impressora, rede, senha, hardware e software), técnicos e
+  departamentos fictícios, para explorar sem precisar cadastrar nada.
+
+## Stack
+
+| Camada | Tecnologia |
+| --- | --- |
+| Front-end | React 18 + Vite + TypeScript + Tailwind CSS |
+| Back-end | Node.js + Express + TypeScript |
+| Persistência | Arquivo JSON no servidor (com seed automático) |
+| Tipos | Compartilhados entre front e servidor (`shared/types.ts`) |
+
+## Como rodar
+
+Pré-requisito: Node.js 18 ou superior.
+
+```bash
+# instalar as dependências
+npm install
+
+# compilar front + servidor
+npm run build
+
+# subir o servidor (front e API na mesma porta)
+npm start
+```
+
+Depois é só abrir **http://localhost:3000**.
+
+Para desenvolvimento com recarga automática do front:
+
+```bash
+npm run build:server   # compila o servidor uma vez
+npm start              # terminal 1: API na porta 3000
+npm run dev            # terminal 2: front na porta 5173 (com proxy /api)
+```
+
+## API
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `GET` | `/api/health` | Saúde do serviço e total de chamados |
+| `GET` | `/api/stats` | Indicadores do dashboard |
+| `GET` | `/api/meta` | Técnicos e departamentos |
+| `GET` | `/api/tickets?q=&status=&priority=&category=&assignee=` | Lista com busca e filtros |
+| `GET` | `/api/tickets/:id` | Detalhe de um chamado |
+| `POST` | `/api/tickets` | Abrir um chamado |
+| `POST` | `/api/tickets/:id/comments` | Adicionar comentário |
+| `PATCH` | `/api/tickets/:id` | Mudar status, técnico, prioridade ou registrar solução |
+
+## Estrutura do projeto
+
+```
+chamadocerto/
+├── shared/
+│   └── types.ts        # tipos, rótulos e regras de SLA (front + servidor)
+├── server/
+│   ├── index.ts        # API Express e regras de negócio
+│   └── seed.ts         # chamados/técnicos/departamentos de exemplo
+├── src/
+│   ├── App.tsx         # dashboard, lista, filtros, detalhe e abertura
+│   ├── api.ts          # cliente da API
+│   ├── index.css       # tokens de cor (claro/escuro)
+│   └── main.tsx
+└── index.html
+```
+
+## Regras de negócio
+
+- Ao atribuir um técnico a um chamado **Aberto**, ele passa automaticamente
+  para **Em atendimento**.
+- Ao **resolver**, a solução fica registrada no histórico e o tempo de
+  resolução entra no cálculo do tempo médio.
+- Reabrir um chamado limpa a resolução anterior.
+- O SLA conta a partir da abertura e considera apenas chamados ainda abertos
+  para os alertas de "vencendo" e "vencido".
+
+---
+
+Feito com React, TypeScript e Express.

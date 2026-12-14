@@ -1,0 +1,37 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ChamadoCerto — visual moderno e limpo, azul como cor principal.
+   Os tokens alimentam as classes bg-[var(--cc-*)] / text-[var(--cc-*)]
+   do App; o tema escuro usa a mesma linguagem, invertida. */
+:root {
+  --cc-bg: #f6f8fc;
+  --cc-surface: #ffffff;
+  --cc-surface2: #eef2f9;
+  --cc-text: #0f172a;
+  --cc-muted: #64748b;
+  --cc-border: #e2e8f0;
+  --cc-accent: #2563eb;
+  --cc-accent-dark: #1d4ed8;
+  --cc-on-accent: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --cc-bg: #0b1220;
+  --cc-surface: #111a2e;
+  --cc-surface2: #1a2742;
+  --cc-text: #f1f5f9;
+  --cc-muted: #94a3b8;
+  --cc-border: #24304d;
+  --cc-accent: #3b82f6;
+  --cc-accent-dark: #2563eb;
+  --cc-on-accent: #ffffff;
+}
+
+body {
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  background: var(--cc-bg);
+  color: var(--cc-text);
+}
