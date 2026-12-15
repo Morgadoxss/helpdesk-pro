@@ -1,4 +1,4 @@
-# ✅ ChamadoCerto — Sistema de Chamados de Suporte de TI
+# ✅ HelpDesk Pro — Sistema de Chamados de Suporte de TI
 
 Sistema completo de **service desk** para registrar, acompanhar e resolver
 chamados de suporte técnico, com dashboard de indicadores, SLA por
@@ -81,7 +81,7 @@ npm run dev            # terminal 2: front na porta 5173 (com proxy /api)
 ## Estrutura do projeto
 
 ```
-chamadocerto/
+helpdesk-pro/
 ├── shared/
 │   └── types.ts        # tipos, rótulos e regras de SLA (front + servidor)
 ├── server/

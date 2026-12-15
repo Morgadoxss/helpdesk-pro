@@ -303,11 +303,11 @@ if (fs.existsSync(distDir)) {
   app.get('/', (_req, res) => {
     res.json({
       ok: true,
-      message: 'ChamadoCerto — API no ar. Faça o build do frontend para ver o site.'
+      message: 'HelpDesk Pro — API no ar. Faça o build do frontend para ver o site.'
     })
   })
 }
 
 app.listen(PORT, () => {
-  console.log(`ChamadoCerto rodando na porta ${PORT}`)
+  console.log(`HelpDesk Pro rodando na porta ${PORT}`)
 })

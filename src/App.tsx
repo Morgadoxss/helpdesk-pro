@@ -124,7 +124,7 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark')
     try {
-      localStorage.setItem('chamadocerto-theme', theme)
+      localStorage.setItem('helpdesk-pro-theme', theme)
     } catch {
       // sem localStorage, tema vale só na sessão
     }
@@ -224,7 +224,7 @@ export default function App() {
             </span>
             <div className="min-w-0">
               <h1 className="truncate text-lg font-extrabold leading-tight tracking-[-0.02em] sm:text-2xl">
-                ChamadoCerto
+                HelpDesk Pro
               </h1>
               <p className="hidden text-xs font-semibold text-[var(--cc-muted)] sm:block">
                 Central de chamados de suporte de TI
@@ -389,7 +389,7 @@ export default function App() {
         </section>
 
         <footer className="mt-10 text-center text-xs font-semibold text-[var(--cc-muted)]">
-          ChamadoCerto — projeto de portfólio de suporte de TI. SLA por prioridade:
+          HelpDesk Pro — projeto de portfólio de suporte de TI. SLA por prioridade:
           Crítica 4h · Alta 8h · Média 24h · Baixa 72h.
         </footer>
       </main>

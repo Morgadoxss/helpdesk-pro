@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ChamadoCerto — visual moderno e limpo, azul como cor principal.
+/* HelpDesk Pro — visual moderno e limpo, azul como cor principal.
    Os tokens alimentam as classes bg-[var(--cc-*)] / text-[var(--cc-*)]
    do App; o tema escuro usa a mesma linguagem, invertida. */
 :root {
