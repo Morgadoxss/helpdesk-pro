@@ -2,19 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
-/* HelpDesk Pro — visual moderno e limpo, azul como cor principal.
+/* HelpDesk Pro — dashboard estilo Power BI: canvas cinza claro, cards
+   brancos com sombra suave e cores categóricas vivas nos gráficos.
    Os tokens alimentam as classes bg-[var(--cc-*)] / text-[var(--cc-*)]
    do App; o tema escuro usa a mesma linguagem, invertida. */
 :root {
-  --cc-bg: #f6f8fc;
+  --cc-bg: #f3f2f1;
   --cc-surface: #ffffff;
   --cc-surface2: #eef2f9;
-  --cc-text: #0f172a;
-  --cc-muted: #64748b;
-  --cc-border: #e2e8f0;
+  --cc-text: #252423;
+  --cc-muted: #605e5c;
+  --cc-border: #e1dfdd;
   --cc-accent: #2563eb;
   --cc-accent-dark: #1d4ed8;
   --cc-on-accent: #ffffff;
+  /* Sombra de card do Power BI (suave, em duas camadas). */
+  --cc-card-shadow:
+    0 1.6px 3.6px rgba(0, 0, 0, 0.11), 0 0.3px 0.9px rgba(0, 0, 0, 0.07);
+  --cc-grid: #edebe9;
 }
 
 .dark {
@@ -28,10 +33,74 @@
   --cc-accent: #3b82f6;
   --cc-accent-dark: #2563eb;
   --cc-on-accent: #ffffff;
+  --cc-card-shadow:
+    0 1.6px 3.6px rgba(0, 0, 0, 0.45), 0 0.3px 0.9px rgba(0, 0, 0, 0.35);
+  --cc-grid: #1e2a45;
 }
 
 body {
-  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  font-family: 'Manrope', 'Segoe UI', system-ui, -apple-system, sans-serif;
   background: var(--cc-bg);
   color: var(--cc-text);
+}
+
+/* Card padrão do dashboard (KPI e gráficos). */
+.cc-card {
+  background: var(--cc-surface);
+  border: 1px solid var(--cc-border);
+  border-radius: 0.75rem;
+  box-shadow: var(--cc-card-shadow);
+}
+
+/* Entrada suave dos cards e crescimento das colunas do gráfico. */
+@keyframes cc-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.cc-fade-up {
+  animation: cc-fade-up 0.45s ease both;
+}
+
+@keyframes cc-bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.cc-bar-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: cc-bar-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cc-line-draw {
+  from {
+    stroke-dashoffset: var(--cc-draw-len, 1000);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.cc-line-draw {
+  stroke-dasharray: var(--cc-draw-len, 1000);
+  animation: cc-line-draw 0.9s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-fade-up,
+  .cc-bar-grow,
+  .cc-line-draw {
+    animation: none;
+  }
 }

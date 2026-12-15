@@ -20,6 +20,17 @@ import {
   fetchTickets,
   updateTicket
 } from './api'
+import {
+  AreaLineChart,
+  ChartCard,
+  ChartDatum,
+  ColumnChart,
+  DonutChart,
+  GaugeChart,
+  HorizontalBars,
+  KpiCard,
+  PBI
+} from './charts'
 
 const STATUS_STYLES: Record<TicketStatus, string> = {
   aberto: 'bg-blue-100 text-blue-800 dark:bg-blue-500/20 dark:text-blue-300',
@@ -162,50 +173,62 @@ export default function App() {
 
   const activeFilters = [status, priority, category, assignee].filter(Boolean).length
 
-  const metrics = useMemo(
-    () =>
-      stats
-        ? [
-            { label: 'Abertos', value: stats.abertos, tone: 'text-blue-600 dark:text-blue-400' },
-            {
-              label: 'Em atendimento',
-              value: stats.emAtendimento,
-              tone: 'text-amber-600 dark:text-amber-400'
-            },
-            {
-              label: 'Aguardando usuário',
-              value: stats.aguardando,
-              tone: 'text-violet-600 dark:text-violet-400'
-            },
-            {
-              label: 'Resolvidos hoje',
-              value: stats.resolvidosHoje,
-              tone: 'text-emerald-600 dark:text-emerald-400'
-            },
-            {
-              label: 'Tempo médio de resolução',
-              value:
-                stats.tempoMedioResolucaoHoras === null
-                  ? '—'
-                  : formatDuration(stats.tempoMedioResolucaoHoras),
-              tone: 'text-[var(--cc-text)]'
-            },
-            {
-              label: 'SLA vencendo / vencidos',
-              value: `${stats.slaVencendo} / ${stats.slaVencidos}`,
-              tone:
-                stats.slaVencidos > 0
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-amber-600 dark:text-amber-400'
-            }
-          ]
-        : [],
-    [stats]
-  )
+  // Dados dos gráficos do dashboard (estilo Power BI), vindos de /api/stats.
+  const chartData = useMemo(() => {
+    if (!stats) return null
+    const statusColors: Record<TicketStatus, string> = {
+      aberto: PBI.blue,
+      em_atendimento: PBI.orange,
+      aguardando: PBI.purple,
+      resolvido: PBI.teal,
+      fechado: PBI.gray
+    }
+    const priorityColors: Record<Priority, string> = {
+      baixa: PBI.teal,
+      media: PBI.blue,
+      alta: PBI.orange,
+      critica: PBI.red
+    }
+    const categoryColors: Record<Category, string> = {
+      hardware: PBI.blue,
+      software: PBI.purple,
+      rede: PBI.teal,
+      acesso: PBI.orange,
+      impressora: PBI.pink,
+      outro: PBI.gray
+    }
+    const porStatus: ChartDatum[] = (
+      Object.keys(STATUS_LABELS) as TicketStatus[]
+    ).map((s) => ({
+      label: STATUS_LABELS[s],
+      value: stats.porStatus?.[s] ?? 0,
+      color: statusColors[s]
+    }))
+    const porPrioridade: ChartDatum[] = (
+      ['baixa', 'media', 'alta', 'critica'] as Priority[]
+    ).map((p) => ({
+      label: PRIORITY_LABELS[p],
+      value: stats.porPrioridade?.[p] ?? 0,
+      color: priorityColors[p]
+    }))
+    const porCategoria: ChartDatum[] = (
+      Object.keys(CATEGORY_LABELS) as Category[]
+    ).map((c) => ({
+      label: CATEGORY_LABELS[c],
+      value: stats.porCategoria?.[c] ?? 0,
+      color: categoryColors[c]
+    }))
+    const serie = stats.serie14Dias ?? []
+    return { porStatus, porPrioridade, porCategoria, serie }
+  }, [stats])
+
+  const emAberto = stats
+    ? stats.abertos + stats.emAtendimento + stats.aguardando
+    : 0
 
   return (
     <div className="min-h-screen bg-[var(--cc-bg)]">
-      <header className="sticky top-0 z-20 border-b border-[var(--cc-border)] bg-[var(--cc-surface)]">
+      <header className="sticky top-0 z-20 border-b border-[var(--cc-border)] bg-[var(--cc-surface)] shadow-sm">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-3 py-3 sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] bg-[#2563EB] text-white sm:h-10 sm:w-10">
@@ -250,23 +273,170 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-6xl px-3 pb-16 pt-4 sm:px-4">
-        {/* Dashboard */}
-        <section aria-label="Indicadores" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
-          {metrics.map((m) => (
-            <div
-              key={m.label}
-              className="rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-3.5"
-            >
-              <p className={`text-2xl font-extrabold leading-none ${m.tone}`}>{m.value}</p>
-              <p className="mt-1.5 text-xs font-bold leading-tight text-[var(--cc-muted)]">
-                {m.label}
-              </p>
-            </div>
-          ))}
+        {/* Dashboard estilo Power BI: KPIs + gráficos */}
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-extrabold tracking-[-0.01em]">
+            Visão geral
+          </h2>
+          {stats && (
+            <p className="text-xs font-semibold text-[var(--cc-muted)]">
+              {stats.total} chamados no total · tendência dos últimos 14 dias
+            </p>
+          )}
+        </div>
+
+        <section
+          aria-label="Indicadores"
+          className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6"
+        >
+          {stats && chartData ? (
+            <>
+              <KpiCard
+                label="Abertos"
+                value={stats.abertos}
+                accent={PBI.blue}
+                delta={stats.variacoes?.novos}
+                deltaLabel="Novos chamados: últimos 7 dias vs. 7 dias anteriores"
+                sparkline={chartData.serie.map((d) => d.abertos)}
+                sparklineFormat={(v) => `${v} novos no dia`}
+                sublabel="novos vs. 7d anteriores"
+              />
+              <KpiCard
+                label="Em atendimento"
+                value={stats.emAtendimento}
+                accent={PBI.orange}
+                delta={stats.variacoes?.atendimentos}
+                deltaLabel="Atendimentos iniciados: últimos 7 dias vs. 7 dias anteriores"
+                sparkline={chartData.serie.map((d) => d.atendimentos)}
+                sparklineFormat={(v) => `${v} atendimentos no dia`}
+                sublabel="atendimentos vs. 7d anteriores"
+              />
+              <KpiCard
+                label="Aguardando usuário"
+                value={stats.aguardando}
+                accent={PBI.purple}
+                sublabel={
+                  emAberto > 0
+                    ? `${Math.round((stats.aguardando / emAberto) * 100)}% dos ${emAberto} chamados em aberto`
+                    : 'nenhum chamado em aberto'
+                }
+              />
+              <KpiCard
+                label="Resolvidos hoje"
+                value={stats.resolvidosHoje}
+                accent={PBI.teal}
+                delta={stats.variacoes?.resolvidos}
+                deltaLabel="Resolvidos: últimos 7 dias vs. 7 dias anteriores"
+                sparkline={chartData.serie.map((d) => d.resolvidos)}
+                sparklineFormat={(v) => `${v} resolvidos no dia`}
+                sublabel="resolvidos vs. 7d anteriores"
+              />
+              <KpiCard
+                label="Tempo médio de resolução"
+                value={
+                  stats.tempoMedioResolucaoHoras === null
+                    ? '—'
+                    : formatDuration(stats.tempoMedioResolucaoHoras)
+                }
+                accent={PBI.navy}
+                delta={stats.variacoes?.tempoMedio}
+                deltaLabel="Tempo médio: últimos 7 dias vs. 7 dias anteriores (menor é melhor)"
+                invertDelta
+                sparkline={stats.tempoMedioSerie14Dias ?? []}
+                sparklineFormat={(v) => `média de ${formatDuration(v)} no dia`}
+                sublabel="vs. 7d anteriores · menor é melhor"
+              />
+              <KpiCard
+                label="SLA vencendo / vencidos"
+                value={`${stats.slaVencendo} / ${stats.slaVencidos}`}
+                accent={stats.slaVencidos > 0 ? PBI.red : PBI.yellow}
+                sublabel={
+                  stats.slaVencidos > 0
+                    ? 'chamados fora do prazo precisam de atenção'
+                    : 'nenhum chamado com SLA vencido'
+                }
+              />
+            </>
+          ) : (
+            Array.from({ length: 6 }).map((_, i) => (
+              <div
+                key={i}
+                className="cc-card h-[132px] animate-pulse"
+                aria-hidden="true"
+              />
+            ))
+          )}
         </section>
 
+        {stats && chartData && (
+          <section
+            aria-label="Gráficos"
+            className="mt-2.5 grid gap-2.5 md:grid-cols-2 lg:grid-cols-3"
+          >
+            <ChartCard
+              title="Abertos x resolvidos"
+              subtitle="Chamados criados e resolvidos por dia · últimos 14 dias"
+              className="md:col-span-2"
+            >
+              <AreaLineChart
+                labels={chartData.serie.map((d) => {
+                  const [, month, day] = d.data.split('-')
+                  return `${day}/${month}`
+                })}
+                series={[
+                  {
+                    label: 'Abertos',
+                    color: PBI.blue,
+                    values: chartData.serie.map((d) => d.abertos)
+                  },
+                  {
+                    label: 'Resolvidos',
+                    color: PBI.teal,
+                    values: chartData.serie.map((d) => d.resolvidos)
+                  }
+                ]}
+              />
+            </ChartCard>
+            <ChartCard
+              title="Chamados por status"
+              subtitle="Distribuição atual da fila"
+            >
+              <DonutChart
+                data={chartData.porStatus}
+                centerLabel="chamados no total"
+              />
+            </ChartCard>
+            <ChartCard
+              title="Chamados por prioridade"
+              subtitle="Volume por nível de urgência"
+            >
+              <ColumnChart data={chartData.porPrioridade} />
+            </ChartCard>
+            <ChartCard
+              title="Chamados por categoria"
+              subtitle="Tipos de problema mais frequentes"
+            >
+              <HorizontalBars data={chartData.porCategoria} />
+            </ChartCard>
+            <ChartCard
+              title="SLA cumprido"
+              subtitle="Resolvidos dentro do prazo da prioridade"
+            >
+              <GaugeChart
+                valuePct={stats.slaCumpridoPct ?? null}
+                targetPct={90}
+                detail={
+                  stats.slaAvaliados > 0
+                    ? `${stats.slaDentroDoPrazo} de ${stats.slaAvaliados} resolvidos dentro do prazo`
+                    : 'nenhum chamado resolvido ainda'
+                }
+              />
+            </ChartCard>
+          </section>
+        )}
+
         {/* Busca e filtros */}
-        <section className="mt-5 rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-3.5">
+        <section className="cc-card mt-5 p-3.5">
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -353,7 +523,7 @@ export default function App() {
                 <li key={t.id}>
                   <button
                     onClick={() => setSelected(t)}
-                    className="w-full rounded-2xl border border-[var(--cc-border)] bg-[var(--cc-surface)] p-4 text-left transition hover:border-[var(--cc-accent)] hover:shadow-sm active:scale-[0.995]"
+                    className="cc-card w-full p-4 text-left transition hover:border-[var(--cc-accent)] active:scale-[0.995]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-xs font-extrabold text-[var(--cc-accent)]">

@@ -10,9 +10,11 @@ técnicos, controle de prazos (SLA) e registro de soluções.
 
 ## Funcionalidades
 
-- **Dashboard de indicadores** — chamados abertos, em atendimento,
-  aguardando usuário, resolvidos hoje, tempo médio de resolução e quantos
-  estão com o SLA vencendo ou vencido.
+- **Dashboard estilo Power BI** — KPI cards com variação vs. período
+  anterior (▲▼ %) e mini sparkline, gráfico de área abertos x resolvidos
+  dos últimos 14 dias, rosca por status, colunas por prioridade, barras
+  ranqueadas por categoria e gauge de SLA cumprido com meta de 90%.
+  Gráficos próprios em SVG (sem biblioteca), com tooltip no hover/toque.
 - **Abertura de chamados** — solicitante, departamento, categoria
   (Hardware, Software, Rede, Acesso/Senha, Impressora, Outro), prioridade,
   título e descrição, com numeração automática (`#1001`, `#1002`, …).
@@ -89,6 +91,7 @@ helpdesk-pro/
 │   └── seed.ts         # chamados/técnicos/departamentos de exemplo
 ├── src/
 │   ├── App.tsx         # dashboard, lista, filtros, detalhe e abertura
+│   ├── charts.tsx      # gráficos SVG estilo Power BI (KPI, rosca, gauge…)
 │   ├── api.ts          # cliente da API
 │   ├── index.css       # tokens de cor (claro/escuro)
 │   └── main.tsx

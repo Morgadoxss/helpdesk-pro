@@ -7,12 +7,14 @@ import {
   DEPARTMENTS,
   isOpen,
   Priority,
+  SerieDia,
   slaDeadline,
   STATUS_LABELS,
   StoreData,
   TECHNICIANS,
   Ticket,
-  TicketStatus
+  TicketStatus,
+  Variacoes
 } from '../shared/types'
 import { seedStore } from './seed'
 
@@ -97,8 +99,17 @@ app.get('/api/meta', (_req, res) => {
 
 app.get('/api/stats', (_req, res) => {
   const now = new Date()
-  const startOfToday = new Date(now)
-  startOfToday.setHours(0, 0, 0, 0)
+  // Limites de dia no fuso da empresa (America/Sao_Paulo), mesmo com o
+  // servidor em UTC: "resolvidos hoje" e a série de 14 dias seguem o
+  // calendário brasileiro.
+  const spWallNow = new Date(
+    now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })
+  )
+  const tzOffsetMs =
+    Math.round((spWallNow.getTime() - now.getTime()) / 60000) * 60000
+  const startOfTodayWall = new Date(spWallNow)
+  startOfTodayWall.setHours(0, 0, 0, 0)
+  const startOfToday = new Date(startOfTodayWall.getTime() - tzOffsetMs)
 
   const resolved = store.tickets.filter((t) => t.resolvedAt)
   const avgHours =
@@ -125,11 +136,159 @@ app.get('/api/stats', (_req, res) => {
     else if (remaining / total < 0.25) slaVencendo += 1
   }
 
+  // --- Dados dos gráficos do dashboard (estilo Power BI) ---
+  const porStatus = Object.fromEntries(
+    STATUSES.map((s) => [
+      s,
+      store.tickets.filter((t) => t.status === s).length
+    ])
+  ) as Record<TicketStatus, number>
+  const porPrioridade = Object.fromEntries(
+    PRIORITIES.map((p) => [
+      p,
+      store.tickets.filter((t) => t.priority === p).length
+    ])
+  ) as Record<Priority, number>
+  const porCategoria = Object.fromEntries(
+    CATEGORIES.map((c) => [
+      c,
+      store.tickets.filter((t) => t.category === c).length
+    ])
+  ) as Record<Category, number>
+
+  // Série dos últimos 14 dias: criados x resolvidos x atendimentos/dia.
+  const dayWall = (offset: number): Date => {
+    const d = new Date(startOfTodayWall)
+    d.setDate(d.getDate() + offset)
+    return d
+  }
+  const dayStart = (offset: number): Date =>
+    new Date(dayWall(offset).getTime() - tzOffsetMs)
+  const dayLabel = (offset: number): string => {
+    const d = dayWall(offset)
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  }
+  const inDay = (iso: string, start: Date, end: Date): boolean => {
+    const t = new Date(iso).getTime()
+    return t >= start.getTime() && t < end.getTime()
+  }
+  const serie14Dias: SerieDia[] = []
+  const tempoMedioSerie14Dias: (number | null)[] = []
+  for (let i = 13; i >= 0; i -= 1) {
+    const start = dayStart(-i)
+    const end = dayStart(-i + 1)
+    const resolvidosNoDia = resolved.filter((t) =>
+      inDay(t.resolvedAt!, start, end)
+    )
+    serie14Dias.push({
+      data: dayLabel(-i),
+      abertos: store.tickets.filter((t) => inDay(t.createdAt, start, end))
+        .length,
+      resolvidos: resolvidosNoDia.length,
+      atendimentos: store.tickets.reduce(
+        (sum, t) =>
+          sum +
+          t.events.filter(
+            (ev) =>
+              ev.type === 'atribuicao' && inDay(ev.createdAt, start, end)
+          ).length,
+        0
+      )
+    })
+    tempoMedioSerie14Dias.push(
+      resolvidosNoDia.length === 0
+        ? null
+        : Math.round(
+            (resolvidosNoDia.reduce(
+              (sum, t) =>
+                sum +
+                (new Date(t.resolvedAt!).getTime() -
+                  new Date(t.createdAt).getTime()) /
+                  3600_000,
+              0
+            ) /
+              resolvidosNoDia.length) *
+              10
+          ) / 10
+    )
+  }
+
+  // SLA cumprido: resolvidos dentro do prazo da prioridade.
+  const slaDentroDoPrazo = resolved.filter(
+    (t) => new Date(t.resolvedAt!).getTime() <= slaDeadline(t).getTime()
+  ).length
+  const slaCumpridoPct =
+    resolved.length === 0
+      ? null
+      : Math.round((slaDentroDoPrazo / resolved.length) * 1000) / 10
+
+  // Variações: últimos 7 dias vs. os 7 dias anteriores.
+  const inicioAtual = dayStart(-6).getTime()
+  const inicioAnterior = dayStart(-13).getTime()
+  const noPeriodo = (iso: string, atual: boolean): boolean => {
+    const t = new Date(iso).getTime()
+    return atual
+      ? t >= inicioAtual
+      : t >= inicioAnterior && t < inicioAtual
+  }
+  const pctChange = (atual: number, anterior: number): number | null =>
+    anterior === 0
+      ? null
+      : Math.round(((atual - anterior) / anterior) * 1000) / 10
+  const countIn = (
+    pick: (t: Ticket) => string | null,
+    atual: boolean
+  ): number =>
+    store.tickets.filter((t) => {
+      const iso = pick(t)
+      return iso !== null && noPeriodo(iso, atual)
+    }).length
+  const atendimentosIn = (atual: boolean): number =>
+    store.tickets.reduce(
+      (sum, t) =>
+        sum +
+        t.events.filter(
+          (ev) => ev.type === 'atribuicao' && noPeriodo(ev.createdAt, atual)
+        ).length,
+      0
+    )
+  const tempoMedioIn = (atual: boolean): number | null => {
+    const list = resolved.filter((t) => noPeriodo(t.resolvedAt!, atual))
+    if (list.length === 0) return null
+    return (
+      list.reduce(
+        (sum, t) =>
+          sum +
+          (new Date(t.resolvedAt!).getTime() -
+            new Date(t.createdAt).getTime()) /
+            3600_000,
+        0
+      ) / list.length
+    )
+  }
+  const tempoAtual = tempoMedioIn(true)
+  const tempoAnterior = tempoMedioIn(false)
+  const variacoes: Variacoes = {
+    novos: pctChange(
+      countIn((t) => t.createdAt, true),
+      countIn((t) => t.createdAt, false)
+    ),
+    resolvidos: pctChange(
+      countIn((t) => t.resolvedAt, true),
+      countIn((t) => t.resolvedAt, false)
+    ),
+    tempoMedio:
+      tempoAtual === null || tempoAnterior === null
+        ? null
+        : pctChange(tempoAtual, tempoAnterior),
+    atendimentos: pctChange(atendimentosIn(true), atendimentosIn(false))
+  }
+
   const stats: DashboardStats = {
-    abertos: store.tickets.filter((t) => t.status === 'aberto').length,
-    emAtendimento: store.tickets.filter((t) => t.status === 'em_atendimento')
-      .length,
-    aguardando: store.tickets.filter((t) => t.status === 'aguardando').length,
+    abertos: porStatus.aberto,
+    emAtendimento: porStatus.em_atendimento,
+    aguardando: porStatus.aguardando,
     resolvidosHoje: resolved.filter(
       (t) => new Date(t.resolvedAt!).getTime() >= startOfToday.getTime()
     ).length,
@@ -137,7 +296,16 @@ app.get('/api/stats', (_req, res) => {
       avgHours === null ? null : Math.round(avgHours * 10) / 10,
     slaVencendo,
     slaVencidos,
-    total: store.tickets.length
+    total: store.tickets.length,
+    porStatus,
+    porPrioridade,
+    porCategoria,
+    serie14Dias,
+    tempoMedioSerie14Dias,
+    slaCumpridoPct,
+    slaAvaliados: resolved.length,
+    slaDentroDoPrazo,
+    variacoes
   }
   res.json(stats)
 })

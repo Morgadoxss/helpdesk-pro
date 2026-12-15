@@ -245,6 +245,215 @@ const SEEDS: SeedDef[] = [
     status: 'aberto',
     assignee: null,
     createdHoursAgo: 3
+  },
+  // --- Histórico dos últimos 14 dias (alimenta os gráficos do dashboard) ---
+  {
+    title: 'Erro ao emitir nota fiscal no sistema de vendas',
+    description:
+      'Ao finalizar a venda, o sistema mostra erro de comunicação com a SEFAZ e não emite a nota. Acontece em todos os caixas.',
+    requester: 'Renata Vieira',
+    department: 'Vendas',
+    category: 'software',
+    priority: 'alta',
+    status: 'resolvido',
+    assignee: 'Fernanda Lima',
+    createdHoursAgo: 115,
+    resolvedHoursAgo: 109,
+    solution:
+      'Certificado digital estava vencido. Certificado renovado e emissão normalizada em todos os caixas.'
+  },
+  {
+    title: 'Internet lenta no setor Administrativo',
+    description:
+      'A navegação e o sistema interno estão muito lentos desde a manhã, só no Administrativo.',
+    requester: 'Bruno Carvalho',
+    department: 'Administrativo',
+    category: 'rede',
+    priority: 'media',
+    status: 'fechado',
+    assignee: 'Rafael Santos',
+    createdHoursAgo: 128,
+    resolvedHoursAgo: 118,
+    solution:
+      'Um computador com backup em nuvem saturava o link. Backup reagendado para o período noturno e velocidade normalizada.'
+  },
+  {
+    title: 'Troca de mouse e teclado do posto de atendimento',
+    description:
+      'Mouse com clique falhando e teclado com várias teclas duras no posto de atendimento ao cliente.',
+    requester: 'Patrícia Mendes',
+    department: 'Operações',
+    category: 'hardware',
+    priority: 'baixa',
+    status: 'fechado',
+    assignee: 'Ana Beatriz',
+    createdHoursAgo: 142,
+    resolvedHoursAgo: 100,
+    solution: 'Kit de mouse e teclado substituído por um novo do estoque.'
+  },
+  {
+    title: 'Servidor de arquivos inacessível',
+    description:
+      'Ninguém consegue acessar as pastas compartilhadas. O servidor não responde ao ping.',
+    requester: 'Carlos Menezes',
+    department: 'Diretoria',
+    category: 'rede',
+    priority: 'critica',
+    status: 'resolvido',
+    assignee: 'Rafael Santos',
+    createdHoursAgo: 155,
+    resolvedHoursAgo: 152.5,
+    solution:
+      'Fonte do servidor queimada. Fonte redundante assumiu após a troca e os compartilhamentos voltaram.'
+  },
+  {
+    title: 'Impressora de etiquetas desalinhada',
+    description:
+      'As etiquetas de expedição estão saindo cortadas e desalinhadas, desperdiçando material.',
+    requester: 'Vanessa Ribeiro',
+    department: 'Operações',
+    category: 'impressora',
+    priority: 'media',
+    status: 'resolvido',
+    assignee: 'Carlos Eduardo',
+    createdHoursAgo: 170,
+    resolvedHoursAgo: 140,
+    solution:
+      'Sensor de etiqueta sujo e rolo gasto. Limpeza feita, rolo trocado e calibração refeita com a equipe de expedição.'
+  },
+  {
+    title: 'Conta bloqueada após tentativas de login',
+    description:
+      'Minha conta do Windows bloqueou depois de errar a senha algumas vezes e não consigo trabalhar.',
+    requester: 'Fábio Santos',
+    department: 'Financeiro',
+    category: 'acesso',
+    priority: 'alta',
+    status: 'resolvido',
+    assignee: 'Ana Beatriz',
+    createdHoursAgo: 185,
+    resolvedHoursAgo: 179,
+    solution:
+      'Conta desbloqueada no servidor e senha redefinida com o usuário. Orientado sobre o bloqueio automático.'
+  },
+  {
+    title: 'Atualização do antivírus em massa',
+    description:
+      'Solicito a atualização do antivírus corporativo nos computadores do RH, que estão com a versão antiga.',
+    requester: 'Camila Ferreira',
+    department: 'Recursos Humanos',
+    category: 'software',
+    priority: 'media',
+    status: 'fechado',
+    assignee: 'Fernanda Lima',
+    createdHoursAgo: 198,
+    resolvedHoursAgo: 186,
+    solution:
+      'Atualização aplicada remotamente nos 8 computadores do setor e conferida máquina a máquina.'
+  },
+  {
+    title: 'Remanejamento de ponto de rede da sala 3',
+    description:
+      'Precisamos mudar o ponto de rede da sala 3 para a parede oposta por causa da nova disposição das mesas.',
+    requester: 'Thiago Rocha',
+    department: 'Diretoria',
+    category: 'outro',
+    priority: 'baixa',
+    status: 'resolvido',
+    assignee: 'Rafael Santos',
+    createdHoursAgo: 215,
+    resolvedHoursAgo: 167,
+    solution:
+      'Novo cabeamento passado e ponto testado e certificado na nova posição.'
+  },
+  {
+    title: 'Notebook não liga após queda de energia',
+    description:
+      'Depois da queda de energia, o notebook do gerente não liga mais, nem com a fonte conectada.',
+    requester: 'Larissa Gomes',
+    department: 'Operações',
+    category: 'hardware',
+    priority: 'alta',
+    status: 'resolvido',
+    assignee: 'Carlos Eduardo',
+    createdHoursAgo: 232,
+    resolvedHoursAgo: 220,
+    solution:
+      'Fonte externa queimada na queda de energia. Fonte substituída e notebook testado com o usuário.'
+  },
+  {
+    title: 'Permissão de acesso ao sistema de folha',
+    description:
+      'Nova analista do RH precisa de acesso ao sistema de folha de pagamento com perfil de consulta.',
+    requester: 'Juliana Almeida',
+    department: 'Recursos Humanos',
+    category: 'acesso',
+    priority: 'media',
+    status: 'resolvido',
+    assignee: 'Fernanda Lima',
+    createdHoursAgo: 248,
+    resolvedHoursAgo: 240,
+    solution:
+      'Acesso criado com perfil de consulta, conforme aprovação da gestão do RH.'
+  },
+  {
+    title: 'Toner da impressora do RH acabando',
+    description:
+      'As impressões estão claras e o painel pede a troca do toner da impressora do RH.',
+    requester: 'Beatriz Nogueira',
+    department: 'Recursos Humanos',
+    category: 'impressora',
+    priority: 'baixa',
+    status: 'fechado',
+    assignee: 'Ana Beatriz',
+    createdHoursAgo: 262,
+    resolvedHoursAgo: 226,
+    solution: 'Toner substituído e página de teste impressa com qualidade normal.'
+  },
+  {
+    title: 'Sistema financeiro fora do ar',
+    description:
+      'O sistema financeiro não abre para ninguém e mostra erro de banco de dados.',
+    requester: 'Mariana Costa',
+    department: 'Financeiro',
+    category: 'software',
+    priority: 'critica',
+    status: 'resolvido',
+    assignee: 'Carlos Eduardo',
+    createdHoursAgo: 278,
+    resolvedHoursAgo: 275,
+    solution:
+      'Serviço do banco de dados parado após atualização. Serviço reiniciado e integridade conferida.'
+  },
+  {
+    title: 'Quedas de VPN no trabalho remoto',
+    description:
+      'A VPN cai a cada poucos minutos para quem está em home office, derrubando o acesso ao sistema interno.',
+    requester: 'Diego Martins',
+    department: 'Administrativo',
+    category: 'rede',
+    priority: 'media',
+    status: 'resolvido',
+    assignee: 'Rafael Santos',
+    createdHoursAgo: 295,
+    resolvedHoursAgo: 280,
+    solution:
+      'Tempo de sessão da VPN estava muito curto no firewall. Ajustado e monitorado por um dia sem novas quedas.'
+  },
+  {
+    title: 'Inventário de equipamentos do almoxarifado',
+    description:
+      'Solicito a conferência e etiquetagem dos equipamentos de TI guardados no almoxarifado.',
+    requester: 'Roberto Silva',
+    department: 'Operações',
+    category: 'outro',
+    priority: 'baixa',
+    status: 'fechado',
+    assignee: 'Fernanda Lima',
+    createdHoursAgo: 310,
+    resolvedHoursAgo: 262,
+    solution:
+      'Inventário conferido, equipamentos etiquetados e planilha de controle atualizada.'
   }
 ]
 

@@ -80,6 +80,27 @@ export interface StoreData {
   nextNumber: number
 }
 
+// Um dia da série temporal do dashboard (últimos 14 dias).
+export interface SerieDia {
+  /** Dia no formato yyyy-mm-dd (America/Sao_Paulo). */
+  data: string
+  /** Chamados criados no dia. */
+  abertos: number
+  /** Chamados resolvidos no dia. */
+  resolvidos: number
+  /** Atribuições a técnicos no dia (inícios de atendimento). */
+  atendimentos: number
+}
+
+// Variação percentual dos últimos 7 dias vs. os 7 dias anteriores.
+// null quando não há base de comparação (período anterior zerado).
+export interface Variacoes {
+  novos: number | null
+  resolvidos: number | null
+  tempoMedio: number | null
+  atendimentos: number | null
+}
+
 export interface DashboardStats {
   abertos: number
   emAtendimento: number
@@ -89,6 +110,21 @@ export interface DashboardStats {
   slaVencendo: number
   slaVencidos: number
   total: number
+  // --- Dados dos gráficos (dashboard estilo Power BI) ---
+  porStatus: Record<TicketStatus, number>
+  porPrioridade: Record<Priority, number>
+  porCategoria: Record<Category, number>
+  /** Série dos últimos 14 dias (abertos x resolvidos x atendimentos). */
+  serie14Dias: SerieDia[]
+  /** Tempo médio de resolução (horas) por dia, alinhado à serie14Dias. */
+  tempoMedioSerie14Dias: (number | null)[]
+  /** % de chamados resolvidos dentro do SLA (null sem resolvidos). */
+  slaCumpridoPct: number | null
+  /** Quantos resolvidos entraram no cálculo do SLA cumprido. */
+  slaAvaliados: number
+  /** Quantos resolvidos ficaram dentro do prazo. */
+  slaDentroDoPrazo: number
+  variacoes: Variacoes
 }
 
 export const TECHNICIANS = [
