@@ -4,9 +4,12 @@ Sistema completo de **service desk** para registrar, acompanhar e resolver
 chamados de suporte técnico, com dashboard de indicadores, SLA por
 prioridade e histórico de atendimento de cada chamado.
 
-Projeto de portfólio desenvolvido para demonstrar, na prática, os conceitos
-de uma central de suporte de TI: triagem, priorização, atribuição de
-técnicos, controle de prazos (SLA) e registro de soluções.
+Criei este projeto de portfólio a partir da minha experiência com suporte
+técnico, para demonstrar na prática os conceitos de uma central de
+suporte de TI: triagem, priorização, atribuição de técnicos, controle de
+prazos (SLA) e registro de soluções.
+
+**Site:** https://helpdesk-pro-t2xi.onrender.com
 
 ## Funcionalidades
 
@@ -110,4 +113,7 @@ helpdesk-pro/
 
 ---
 
-Feito com React, TypeScript e Express.
+## Autor
+
+Desenvolvido por **Guilherme Broggio Sousa** ([@Morgadoxss](https://github.com/Morgadoxss)),
+estudante de Análise e Desenvolvimento de Sistemas (ADS) na UMC.
