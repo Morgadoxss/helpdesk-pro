@@ -72,6 +72,8 @@ export interface Ticket {
   createdAt: string
   updatedAt: string
   resolvedAt: string | null
+  slaPausedMs?: number
+  slaPausedAt?: string | null
   events: TicketEvent[]
 }
 
@@ -143,9 +145,20 @@ export const DEPARTMENTS = [
   'Diretoria'
 ]
 
-export function slaDeadline(ticket: Pick<Ticket, 'createdAt' | 'priority'>): Date {
+export function slaDeadline(
+  ticket: Pick<Ticket, 'createdAt' | 'priority'> &
+    Partial<Pick<Ticket, 'status' | 'slaPausedMs' | 'slaPausedAt'>>,
+  now: Date = new Date(),
+): Date {
+  const activePauseMs =
+    ticket.status === 'aguardando' && ticket.slaPausedAt
+      ? Math.max(0, now.getTime() - new Date(ticket.slaPausedAt).getTime())
+      : 0
+  const pausedMs = (ticket.slaPausedMs ?? 0) + activePauseMs
   return new Date(
-    new Date(ticket.createdAt).getTime() + SLA_HOURS[ticket.priority] * 3600_000
+    new Date(ticket.createdAt).getTime() +
+      SLA_HOURS[ticket.priority] * 3600_000 +
+      pausedMs,
   )
 }
 
@@ -155,4 +168,39 @@ export function isOpen(ticket: Pick<Ticket, 'status'>): boolean {
     ticket.status === 'em_atendimento' ||
     ticket.status === 'aguardando'
   )
+}
+
+const SAO_PAULO_DATE_FMT = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
+export function formatSaoPauloDate(date: Date): string {
+  return SAO_PAULO_DATE_FMT.format(date)
+}
+
+export function shiftDateKey(dateKey: string, offsetDays: number): string {
+  const [y, m, d] = dateKey.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d + offsetDays))
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-${pad(dt.getUTCDate())}`
+}
+
+export function sanitizeCsvCell(value: unknown): string {
+  const str = String(value ?? '')
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str
+  if (/[;"\n\r]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`
+  }
+  return safe
+}
+
+export function buildCsvDocument(headers: string[], rows: unknown[][]): string {
+  const lines = [
+    headers.map(sanitizeCsvCell).join(';'),
+    ...rows.map((row) => row.map(sanitizeCsvCell).join(';')),
+  ]
+  return `\ufeff${lines.join('\r\n')}\r\n`
 }

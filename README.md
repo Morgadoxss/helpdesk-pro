@@ -9,7 +9,7 @@ técnico, para demonstrar na prática os conceitos de uma central de
 suporte de TI: triagem, priorização, atribuição de técnicos, controle de
 prazos (SLA) e registro de soluções.
 
-**Site:** https://helpdesk-pro-t2xi.onrender.com
+**Site:** https://morgadoxss.github.io/helpdesk-pro/
 
 ## Funcionalidades
 
@@ -82,6 +82,7 @@ npm run dev            # terminal 2: front na porta 5173 (com proxy /api)
 | `POST` | `/api/tickets` | Abrir um chamado |
 | `POST` | `/api/tickets/:id/comments` | Adicionar comentário |
 | `PATCH` | `/api/tickets/:id` | Mudar status, técnico, prioridade ou registrar solução |
+| `GET` | `/api/export.csv` | Exportar chamados em CSV (UTF-8 com BOM, compatível com Excel) |
 
 ## Estrutura do projeto
 
@@ -108,7 +109,8 @@ helpdesk-pro/
 - Ao **resolver**, a solução fica registrada no histórico e o tempo de
   resolução entra no cálculo do tempo médio.
 - Reabrir um chamado limpa a resolução anterior.
-- O SLA conta a partir da abertura e considera apenas chamados ainda abertos
+- O SLA conta a partir da abertura, **pausa automaticamente enquanto o chamado
+  está em "Aguardando usuário"** e considera apenas chamados abertos ativos
   para os alertas de "vencendo" e "vencido".
 
 ---
