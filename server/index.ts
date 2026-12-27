@@ -2,12 +2,17 @@ import express from 'express'
 import fs from 'fs'
 import path from 'path'
 import {
+  buildCsvDocument,
   Category,
+  CATEGORY_LABELS,
   DashboardStats,
   DEPARTMENTS,
+  formatSaoPauloDate,
   isOpen,
   Priority,
+  PRIORITY_LABELS,
   SerieDia,
+  shiftDateKey,
   slaDeadline,
   STATUS_LABELS,
   StoreData,
@@ -22,6 +27,12 @@ const app = express()
 const PORT = Number(process.env.PORT || 3000)
 
 app.use(express.json({ limit: '1mb' }))
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN')
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
+  next()
+})
 
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data')
 const DATA_FILE = path.join(DATA_DIR, 'store.json')
@@ -47,7 +58,9 @@ function loadStore(): StoreData {
 function saveStore(data: StoreData): void {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true })
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2))
+    const tmpFile = `${DATA_FILE}.${process.pid}.${Date.now()}.tmp`
+    fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2))
+    fs.renameSync(tmpFile, DATA_FILE)
   } catch {
     // sem disco gravável, segue só em memória
   }
@@ -99,17 +112,9 @@ app.get('/api/meta', (_req, res) => {
 
 app.get('/api/stats', (_req, res) => {
   const now = new Date()
-  // Limites de dia no fuso da empresa (America/Sao_Paulo), mesmo com o
-  // servidor em UTC: "resolvidos hoje" e a série de 14 dias seguem o
-  // calendário brasileiro.
-  const spWallNow = new Date(
-    now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' })
-  )
-  const tzOffsetMs =
-    Math.round((spWallNow.getTime() - now.getTime()) / 60000) * 60000
-  const startOfTodayWall = new Date(spWallNow)
-  startOfTodayWall.setHours(0, 0, 0, 0)
-  const startOfToday = new Date(startOfTodayWall.getTime() - tzOffsetMs)
+  // Calendário determinístico em America/Sao_Paulo via Intl.DateTimeFormat.
+  const todayKey = formatSaoPauloDate(now)
+  const dateKeyOf = (iso: string): string => formatSaoPauloDate(new Date(iso))
 
   const resolved = store.tickets.filter((t) => t.resolvedAt)
   const avgHours =
@@ -124,13 +129,13 @@ app.get('/api/stats', (_req, res) => {
         ) / resolved.length
       : null
 
-  // SLA "vencendo": chamados abertos com menos de 25% do prazo restante.
+  // SLA "vencendo": chamados abertos (exceto pausados em "aguardando") com < 25% restante.
   let slaVencendo = 0
   let slaVencidos = 0
   for (const t of store.tickets) {
-    if (!isOpen(t)) continue
-    const deadline = slaDeadline(t).getTime()
-    const total = deadline - new Date(t.createdAt).getTime()
+    if (!isOpen(t) || t.status === 'aguardando') continue
+    const deadline = slaDeadline(t, now).getTime()
+    const total = Math.max(1, deadline - new Date(t.createdAt).getTime())
     const remaining = deadline - now.getTime()
     if (remaining < 0) slaVencidos += 1
     else if (remaining / total < 0.25) slaVencendo += 1
@@ -157,41 +162,20 @@ app.get('/api/stats', (_req, res) => {
   ) as Record<Category, number>
 
   // Série dos últimos 14 dias: criados x resolvidos x atendimentos/dia.
-  const dayWall = (offset: number): Date => {
-    const d = new Date(startOfTodayWall)
-    d.setDate(d.getDate() + offset)
-    return d
-  }
-  const dayStart = (offset: number): Date =>
-    new Date(dayWall(offset).getTime() - tzOffsetMs)
-  const dayLabel = (offset: number): string => {
-    const d = dayWall(offset)
-    const pad = (n: number) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-  }
-  const inDay = (iso: string, start: Date, end: Date): boolean => {
-    const t = new Date(iso).getTime()
-    return t >= start.getTime() && t < end.getTime()
-  }
   const serie14Dias: SerieDia[] = []
   const tempoMedioSerie14Dias: (number | null)[] = []
   for (let i = 13; i >= 0; i -= 1) {
-    const start = dayStart(-i)
-    const end = dayStart(-i + 1)
-    const resolvidosNoDia = resolved.filter((t) =>
-      inDay(t.resolvedAt!, start, end)
-    )
+    const key = shiftDateKey(todayKey, -i)
+    const resolvidosNoDia = resolved.filter((t) => dateKeyOf(t.resolvedAt!) === key)
     serie14Dias.push({
-      data: dayLabel(-i),
-      abertos: store.tickets.filter((t) => inDay(t.createdAt, start, end))
-        .length,
+      data: key,
+      abertos: store.tickets.filter((t) => dateKeyOf(t.createdAt) === key).length,
       resolvidos: resolvidosNoDia.length,
       atendimentos: store.tickets.reduce(
         (sum, t) =>
           sum +
           t.events.filter(
-            (ev) =>
-              ev.type === 'atribuicao' && inDay(ev.createdAt, start, end)
+            (ev) => ev.type === 'atribuicao' && dateKeyOf(ev.createdAt) === key
           ).length,
         0
       )
@@ -214,9 +198,9 @@ app.get('/api/stats', (_req, res) => {
     )
   }
 
-  // SLA cumprido: resolvidos dentro do prazo da prioridade.
+  // SLA cumprido: resolvidos dentro do prazo da prioridade (considerando pausas).
   const slaDentroDoPrazo = resolved.filter(
-    (t) => new Date(t.resolvedAt!).getTime() <= slaDeadline(t).getTime()
+    (t) => new Date(t.resolvedAt!).getTime() <= slaDeadline(t, new Date(t.resolvedAt!)).getTime()
   ).length
   const slaCumpridoPct =
     resolved.length === 0
@@ -224,13 +208,13 @@ app.get('/api/stats', (_req, res) => {
       : Math.round((slaDentroDoPrazo / resolved.length) * 1000) / 10
 
   // Variações: últimos 7 dias vs. os 7 dias anteriores.
-  const inicioAtual = dayStart(-6).getTime()
-  const inicioAnterior = dayStart(-13).getTime()
+  const inicioAtualKey = shiftDateKey(todayKey, -6)
+  const inicioAnteriorKey = shiftDateKey(todayKey, -13)
   const noPeriodo = (iso: string, atual: boolean): boolean => {
-    const t = new Date(iso).getTime()
+    const key = dateKeyOf(iso)
     return atual
-      ? t >= inicioAtual
-      : t >= inicioAnterior && t < inicioAtual
+      ? key >= inicioAtualKey && key <= todayKey
+      : key >= inicioAnteriorKey && key < inicioAtualKey
   }
   const pctChange = (atual: number, anterior: number): number | null =>
     anterior === 0
@@ -289,9 +273,7 @@ app.get('/api/stats', (_req, res) => {
     abertos: porStatus.aberto,
     emAtendimento: porStatus.em_atendimento,
     aguardando: porStatus.aguardando,
-    resolvidosHoje: resolved.filter(
-      (t) => new Date(t.resolvedAt!).getTime() >= startOfToday.getTime()
-    ).length,
+    resolvidosHoje: resolved.filter((t) => dateKeyOf(t.resolvedAt!) === todayKey).length,
     tempoMedioResolucaoHoras:
       avgHours === null ? null : Math.round(avgHours * 10) / 10,
     slaVencendo,
@@ -365,12 +347,15 @@ app.post('/api/tickets', (req, res) => {
       .status(400)
       .json({ error: 'Título, descrição e solicitante são obrigatórios' })
   }
+  const cleanTitle = String(title).trim().slice(0, 160)
+  const cleanDescription = String(description).trim().slice(0, 2000)
+  const cleanRequester = String(requester).trim().slice(0, 100)
   const ticket: Ticket = {
     id: uid(),
     number: store.nextNumber,
-    title: String(title).trim(),
-    description: String(description).trim(),
-    requester: String(requester).trim(),
+    title: cleanTitle,
+    description: cleanDescription,
+    requester: cleanRequester,
     department: DEPARTMENTS.includes(department) ? department : 'Administrativo',
     category: CATEGORIES.includes(category) ? category : 'outro',
     priority: PRIORITIES.includes(priority) ? priority : 'media',
@@ -380,6 +365,8 @@ app.post('/api/tickets', (req, res) => {
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
     resolvedAt: null,
+    slaPausedMs: 0,
+    slaPausedAt: null,
     events: []
   }
   store.nextNumber += 1
@@ -399,8 +386,8 @@ app.post('/api/tickets/:id/comments', (req, res) => {
   addEvent(
     ticket,
     'comentario',
-    String(author || 'Técnico').trim(),
-    String(message).trim()
+    String(author || 'Técnico').trim().slice(0, 80),
+    String(message).trim().slice(0, 2000)
   )
   saveStore(store)
   res.json(ticket)
@@ -410,7 +397,8 @@ app.patch('/api/tickets/:id', (req, res) => {
   const ticket = findTicket(req.params.id)
   if (!ticket) return res.status(404).json({ error: 'Chamado não encontrado' })
   const { status, assignee, priority, solution, author } = req.body ?? {}
-  const who = String(author || 'Técnico').trim()
+  const who = String(author || 'Técnico').trim().slice(0, 80)
+  const nowIso = new Date().toISOString()
 
   if (assignee !== undefined && assignee !== ticket.assignee) {
     ticket.assignee = assignee ? String(assignee) : null
@@ -432,11 +420,20 @@ app.patch('/api/tickets/:id', (req, res) => {
   }
 
   if (status !== undefined && STATUSES.includes(status) && status !== ticket.status) {
+    const prevStatus = ticket.status
+    if (prevStatus === 'aguardando' && ticket.slaPausedAt) {
+      const elapsed = Math.max(0, new Date(nowIso).getTime() - new Date(ticket.slaPausedAt).getTime())
+      ticket.slaPausedMs = (ticket.slaPausedMs ?? 0) + elapsed
+      ticket.slaPausedAt = null
+    }
+    if (status === 'aguardando') {
+      ticket.slaPausedAt = nowIso
+    }
     ticket.status = status
     if (status === 'resolvido' || status === 'fechado') {
-      ticket.resolvedAt = ticket.resolvedAt ?? new Date().toISOString()
+      ticket.resolvedAt = ticket.resolvedAt ?? nowIso
       if (solution?.trim()) {
-        ticket.solution = String(solution).trim()
+        ticket.solution = String(solution).trim().slice(0, 2000)
         addEvent(ticket, 'solucao', who, ticket.solution)
       }
     } else {
@@ -451,13 +448,45 @@ app.patch('/api/tickets/:id', (req, res) => {
       `Status alterado para "${STATUS_LABELS[status as TicketStatus]}".`
     )
   } else if (solution?.trim() && ticket.status === 'resolvido') {
-    ticket.solution = String(solution).trim()
+    ticket.solution = String(solution).trim().slice(0, 2000)
     addEvent(ticket, 'solucao', who, ticket.solution)
   }
 
   ticket.updatedAt = new Date().toISOString()
   saveStore(store)
   res.json(ticket)
+})
+
+app.get('/api/export.csv', (_req, res) => {
+  const csv = buildCsvDocument(
+    ['Número', 'Título', 'Solicitante', 'Departamento', 'Categoria', 'Prioridade', 'Status', 'Técnico', 'Aberto em', 'Resolvido em', 'Prazo SLA', 'Pausa SLA (min)'],
+    [...store.tickets]
+      .sort((a, b) => a.number - b.number)
+      .map((t) => {
+        const pausedMs =
+          (t.slaPausedMs ?? 0) +
+          (t.status === 'aguardando' && t.slaPausedAt
+            ? Math.max(0, Date.now() - new Date(t.slaPausedAt).getTime())
+            : 0)
+        return [
+          `#${t.number}`,
+          t.title,
+          t.requester,
+          t.department,
+          CATEGORY_LABELS[t.category] || t.category,
+          PRIORITY_LABELS[t.priority] || t.priority,
+          STATUS_LABELS[t.status] || t.status,
+          t.assignee || 'Sem técnico',
+          t.createdAt,
+          t.resolvedAt || '',
+          slaDeadline(t).toISOString(),
+          Math.round(pausedMs / 60000),
+        ]
+      })
+  )
+  res.setHeader('Content-Type', 'text/csv; charset=utf-8')
+  res.setHeader('Content-Disposition', 'attachment; filename="helpdesk-chamados.csv"')
+  res.send(csv)
 })
 
 // Serve o front compilado (produção).

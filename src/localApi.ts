@@ -2,9 +2,11 @@ import {
   Category,
   DashboardStats,
   DEPARTMENTS,
+  formatSaoPauloDate,
   isOpen,
   Priority,
   SerieDia,
+  shiftDateKey,
   slaDeadline,
   STATUS_LABELS,
   StoreData,
@@ -95,11 +97,8 @@ export const localApi = {
   async fetchStats(): Promise<DashboardStats> {
     const store = loadStore()
     const now = new Date()
-    const spWallNow = new Date(now.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }))
-    const tzOffsetMs = Math.round((spWallNow.getTime() - now.getTime()) / 60000) * 60000
-    const startOfTodayWall = new Date(spWallNow)
-    startOfTodayWall.setHours(0, 0, 0, 0)
-    const startOfToday = new Date(startOfTodayWall.getTime() - tzOffsetMs)
+    const todayKey = formatSaoPauloDate(now)
+    const dateKeyOf = (iso: string): string => formatSaoPauloDate(new Date(iso))
 
     const resolved = store.tickets.filter((t) => t.resolvedAt)
     const avgHours =
@@ -114,9 +113,9 @@ export const localApi = {
     let slaVencendo = 0
     let slaVencidos = 0
     for (const t of store.tickets) {
-      if (!isOpen(t)) continue
-      const deadline = slaDeadline(t).getTime()
-      const total = deadline - new Date(t.createdAt).getTime()
+      if (!isOpen(t) || t.status === 'aguardando') continue
+      const deadline = slaDeadline(t, now).getTime()
+      const total = Math.max(1, deadline - new Date(t.createdAt).getTime())
       const remaining = deadline - now.getTime()
       if (remaining < 0) slaVencidos += 1
       else if (remaining / total < 0.25) slaVencendo += 1
@@ -132,36 +131,19 @@ export const localApi = {
       CATEGORIES.map((c) => [c, store.tickets.filter((t) => t.category === c).length]),
     ) as Record<Category, number>
 
-    const dayWall = (offset: number): Date => {
-      const d = new Date(startOfTodayWall)
-      d.setDate(d.getDate() + offset)
-      return d
-    }
-    const dayStart = (offset: number): Date => new Date(dayWall(offset).getTime() - tzOffsetMs)
-    const dayLabel = (offset: number): string => {
-      const d = dayWall(offset)
-      const pad = (n: number) => String(n).padStart(2, '0')
-      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-    }
-    const inDay = (iso: string, start: Date, end: Date): boolean => {
-      const t = new Date(iso).getTime()
-      return t >= start.getTime() && t < end.getTime()
-    }
-
     const serie14Dias: SerieDia[] = []
     const tempoMedioSerie14Dias: (number | null)[] = []
     for (let i = 13; i >= 0; i -= 1) {
-      const start = dayStart(-i)
-      const end = dayStart(-i + 1)
-      const resolvidosNoDia = resolved.filter((t) => inDay(t.resolvedAt!, start, end))
+      const key = shiftDateKey(todayKey, -i)
+      const resolvidosNoDia = resolved.filter((t) => dateKeyOf(t.resolvedAt!) === key)
       serie14Dias.push({
-        data: dayLabel(-i),
-        abertos: store.tickets.filter((t) => inDay(t.createdAt, start, end)).length,
+        data: key,
+        abertos: store.tickets.filter((t) => dateKeyOf(t.createdAt) === key).length,
         resolvidos: resolvidosNoDia.length,
         atendimentos: store.tickets.reduce(
           (sum, t) =>
             sum +
-            t.events.filter((ev) => ev.type === 'atribuicao' && inDay(ev.createdAt, start, end))
+            t.events.filter((ev) => ev.type === 'atribuicao' && dateKeyOf(ev.createdAt) === key)
               .length,
           0,
         ),
@@ -183,18 +165,20 @@ export const localApi = {
     }
 
     const slaDentroDoPrazo = resolved.filter(
-      (t) => new Date(t.resolvedAt!).getTime() <= slaDeadline(t).getTime(),
+      (t) => new Date(t.resolvedAt!).getTime() <= slaDeadline(t, new Date(t.resolvedAt!)).getTime(),
     ).length
     const slaCumpridoPct =
       resolved.length === 0
         ? null
         : Math.round((slaDentroDoPrazo / resolved.length) * 1000) / 10
 
-    const inicioAtual = dayStart(-6).getTime()
-    const inicioAnterior = dayStart(-13).getTime()
+    const inicioAtualKey = shiftDateKey(todayKey, -6)
+    const inicioAnteriorKey = shiftDateKey(todayKey, -13)
     const noPeriodo = (iso: string, atual: boolean): boolean => {
-      const t = new Date(iso).getTime()
-      return atual ? t >= inicioAtual : t >= inicioAnterior && t < inicioAtual
+      const key = dateKeyOf(iso)
+      return atual
+        ? key >= inicioAtualKey && key <= todayKey
+        : key >= inicioAnteriorKey && key < inicioAtualKey
     }
     const pctChange = (atual: number, anterior: number): number | null =>
       anterior === 0 ? null : Math.round(((atual - anterior) / anterior) * 1000) / 10
@@ -244,9 +228,7 @@ export const localApi = {
       abertos: porStatus.aberto,
       emAtendimento: porStatus.em_atendimento,
       aguardando: porStatus.aguardando,
-      resolvidosHoje: resolved.filter(
-        (t) => new Date(t.resolvedAt!).getTime() >= startOfToday.getTime(),
-      ).length,
+      resolvidosHoje: resolved.filter((t) => dateKeyOf(t.resolvedAt!) === todayKey).length,
       tempoMedioResolucaoHoras: avgHours === null ? null : Math.round(avgHours * 10) / 10,
       slaVencendo,
       slaVencidos,
@@ -392,14 +374,23 @@ export const localApi = {
       ticket.priority = priority as Priority
     }
 
+    const nowIso = new Date().toISOString()
     if (
       status !== undefined &&
       STATUSES.includes(status as TicketStatus) &&
       status !== ticket.status
     ) {
+      if (ticket.status === 'aguardando' && ticket.slaPausedAt) {
+        const elapsed = Math.max(0, new Date(nowIso).getTime() - new Date(ticket.slaPausedAt).getTime())
+        ticket.slaPausedMs = (ticket.slaPausedMs ?? 0) + elapsed
+        ticket.slaPausedAt = null
+      }
+      if (status === 'aguardando') {
+        ticket.slaPausedAt = nowIso
+      }
       ticket.status = status as TicketStatus
       if (status === 'resolvido' || status === 'fechado') {
-        ticket.resolvedAt = ticket.resolvedAt ?? new Date().toISOString()
+        ticket.resolvedAt = ticket.resolvedAt ?? nowIso
         if (solution?.trim()) {
           ticket.solution = String(solution).trim()
           addEvent(ticket, 'solucao', who, ticket.solution)
