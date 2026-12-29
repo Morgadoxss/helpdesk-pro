@@ -1,15 +1,18 @@
 # ✅ HelpDesk Pro — Sistema de Chamados de Suporte de TI
 
+> **No ar, testável agora (GitHub Pages):** https://morgadoxss.github.io/helpdesk-pro/ · **Portfólio:** https://morgadoxss.github.io/portfolio/ · **Autor:** Guilherme Broggio Sousa ([@Morgadoxss](https://github.com/Morgadoxss))
+
+![Tela real do HelpDesk Pro](docs/preview.jpg)
+
 Sistema completo de **service desk** para registrar, acompanhar e resolver
 chamados de suporte técnico, com dashboard de indicadores, SLA por
 prioridade e histórico de atendimento de cada chamado.
 
-Criei este projeto de portfólio a partir da minha experiência com suporte
-técnico, para demonstrar na prática os conceitos de uma central de
-suporte de TI: triagem, priorização, atribuição de técnicos, controle de
-prazos (SLA) e registro de soluções.
+## Estudo de caso
 
-**Site:** https://helpdesk-pro-t2xi.onrender.com
+- **Problema:** na minha rotina como assistente técnico na Sniper, chamados sem prioridade e sem prazo viravam fila desorganizada: demandas urgentes esperavam atrás de pedidos simples e ninguém via o que estava atrasado.
+- **O que eu fiz:** modelei um service desk completo (React, TypeScript e Node) com abertura numerada de chamados, SLA automático por prioridade (4h, 8h, 24h e 72h), atribuição de técnicos, timeline com soluções e dashboard estilo Power BI com gauge de meta de 90% de SLA.
+- **Resultado:** central de suporte no ar no GitHub Pages, pronta para testar abertura, triagem, resolução e métricas de SLA/backlog em tempo real, demonstrando organização de atendimento N1/N2.
 
 ## Funcionalidades
 
