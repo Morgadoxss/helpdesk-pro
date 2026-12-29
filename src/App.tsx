@@ -560,7 +560,8 @@ export default function App() {
 
         <footer className="mt-10 text-center text-xs font-semibold text-[var(--cc-muted)]">
           HelpDesk Pro — projeto de portfólio de Guilherme Broggio Sousa (Morgadoxss). SLA por prioridade:
-          Crítica 4h · Alta 8h · Média 24h · Baixa 72h.
+          Crítica 4h · Alta 8h · Média 24h · Baixa 72h. Demonstração — dados de exemplo salvos neste
+          navegador.
         </footer>
       </main>
 
